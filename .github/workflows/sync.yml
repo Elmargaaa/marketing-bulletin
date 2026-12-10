@@ -1,0 +1,33 @@
+
+name: Sincronizar boletines
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sincronizar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Descargar boletines
+        run: |
+          curl -fLsS --retry 3 --max-time 60 \
+            'https://script.google.com/macros/s/AKfycbzQ2VAvBUB9K4110tYMypeiEj0GVp6rYINvZuNvGbtZuU3P1XYriKe8DooiGAU8qUuX-Q/exec' \
+            -o boletin.tmp
+          grep -qx 'RADAR' boletin.tmp
+          grep -qx 'SKILLS' boletin.tmp
+          mv boletin.tmp boletin.txt
+
+      - name: Publicar boletines
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add boletin.txt
+          if ! git diff --cached --quiet; then
+            git commit -m "Actualizar boletines"
+            git push
+          fi
