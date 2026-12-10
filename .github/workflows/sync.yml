@@ -3,6 +3,8 @@ name: Sincronizar boletines
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "17 12,13,14,23,0 * * *"
 
 permissions:
   contents: write
