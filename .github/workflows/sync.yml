@@ -3,15 +3,22 @@ name: Sincronizar boletines
 
 on:
   workflow_dispatch:
-  schedule:   
-  - cron: "17 10,11,12,13,14,21,22,23,0 * * *"
+  schedule:
+    - cron: "17 10,11,12,13,14,21,22,23,0 * * *"
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: marketing-bulletin
+  cancel-in-progress: false
 
 jobs:
   sincronizar:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
     steps:
       - uses: actions/checkout@v4
 
@@ -33,3 +40,51 @@ jobs:
             git commit -m "Actualizar boletines"
             git push
           fi
+
+      - name: Generar pagina HTML
+        run: |
+          mkdir -p sitio
+          python3 - <<'PY'
+          from pathlib import Path
+          from html import escape
+
+          contenido = Path("boletin.txt").read_text(encoding="utf-8")
+          pagina = """<!DOCTYPE html>
+          <html lang="es">
+          <head>
+          <meta charset="UTF-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <title>Boletín de Marketing</title>
+          <style>
+          body {font-family: system-ui, sans-serif; max-width: 900px; margin: 40px auto; padding: 20px; line-height: 1.6;}
+          article {white-space: pre-wrap; overflow-wrap: anywhere;}
+          </style>
+          </head>
+          <body>
+          <h1>Boletín de Marketing</h1>
+          <article>""" + escape(contenido) + """</article>
+          </body>
+          </html>"""
+          Path("sitio/index.html").write_text(pagina, encoding="utf-8")
+          PY
+          cp boletin.txt sitio/boletin.txt
+
+      - name: Preparar publicacion web
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: sitio
+
+  publicar-web:
+    needs: sincronizar
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Publicar pagina
+        id: deployment
+        uses: actions/deploy-pages@v4
